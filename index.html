@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aan tafel — multiplayer</title>
+<title>Aan tafel — wie is de AI?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -108,6 +108,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2
 #room{position:fixed;left:16px;top:16px;padding:8px 14px;border-radius:20px;background:rgba(8,12,10,.7);border:1px solid var(--line);font-size:14px;display:none}
 #room.on{display:block}#room b{color:var(--warm);letter-spacing:.12em}
 .tag3d{position:fixed;left:0;top:0;padding:2px 10px;border-radius:10px;background:rgba(8,12,10,.6);color:var(--ink);font-size:13px;white-space:nowrap;pointer-events:none;transform:translate(-50%,-100%)}
+.plist{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px;text-align:left}.plist li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:#0e1713;font-size:15px}.plist li span{color:var(--muted);margin-left:auto;font-size:13px}
+.me{display:flex;align-items:center;justify-content:center;gap:10px;font:400 30px/1.2 Italiana,serif;margin:0 0 18px}.me .dot{width:20px;height:20px}
+#hostBox .btn{margin-top:4px;margin-bottom:6px}#hostBox .keys{margin:0 0 10px;text-align:left}
 #log p.sys{color:var(--muted);font-style:italic}
 </style>
 </head>
@@ -115,16 +118,19 @@ button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2
 <canvas id="c"></canvas>
 <div id="dot"></div>
 <div id="room"></div>
-<div id="hint">Enter om te praten · Esc om te pauzeren</div>
+<div id="phase"></div>
+<div id="flash"></div>
+<div id="hint">Enter om te chatten · Esc om te pauzeren</div>
 <div id="log" aria-live="polite"></div>
-<form id="chat" autocomplete="off"><input id="msg" maxlength="140" placeholder="Zeg iets… (Enter om te versturen, Esc om te annuleren)"></form>
+<form id="chat" autocomplete="off"><input id="msg" maxlength="140" placeholder="Typ een bericht… (Enter om te versturen, Esc om te annuleren)"></form>
 <div id="tags"></div>
-<button id="talk" type="button">Praat</button>
+<button id="talk" type="button">Chat</button>
+<div id="vote" hidden><div class="vcard"><h2 id="vT">Stemmen</h2><p class="vsub" id="vS"></p><div class="vbtns" id="vBtns"></div><p class="vout" id="vOut"></p><ul class="vres" id="vRes"></ul><button class="btn" id="vNext" hidden>Terug naar tafel</button></div></div>
 <div id="ov">
   <div class="card main" id="scrMain">
     <p class="kick">Een avond aan</p>
     <h1 class="big">Aan tafel</h1>
-    <p class="sub">Schuif aan met 2 tot 6 vrienden. Peer-to-peer: jullie spelen rechtstreeks met elkaar via een kamercode.</p>
+    <p class="sub">Eén van de mensen aan tafel is een AI. Chat, twijfel en stem hem eruit — voordat hij jullie te slim af is.</p>
     <p class="lbl">Je naam</p>
     <input class="field" id="nm" maxlength="16" placeholder="bijv. Noor" autocomplete="off">
     <button class="btn" id="host">Kamer maken</button>
@@ -134,14 +140,37 @@ button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2
   </div>
   <div class="card" id="scrRoom" hidden>
     <h1 id="rT">Jouw kamer</h1>
-    <p class="sub" id="rS">Geef deze code aan je vrienden:</p>
+    <p class="sub">Kamercode — geef hem aan je vrienden:</p>
     <p class="code" id="rC"></p>
     <button class="link" id="copy">Code kopiëren</button>
+    <p class="lbl" id="plT">Aan tafel</p>
+    <ul class="plist" id="pl"></ul>
+    <div id="hostBox">
+      <p class="lbl">Claude API-sleutel voor de AI-speler</p>
+      <input class="field" id="key" type="password" placeholder="sk-ant-…" autocomplete="off">
+      <p class="keys" id="keyN">Alleen jij ziet deze sleutel; hij gaat rechtstreeks naar Anthropic. Zonder sleutel praat de AI met vaste zinnen.</p>
+      <button class="btn" id="start">Start spel</button>
+    </div>
+    <p class="keys" id="waitN">Wachten tot de host het spel start…</p>
     <p class="lbl">Muisgevoeligheid</p>
     <div class="row"><input id="sens" type="range" min="1" max="20" value="8"><span id="sensv">8</span></div>
-    <button id="go">Ga zitten</button>
     <button class="link" id="leave">Kamer verlaten</button>
-    <p class="keys">Klik om je cursor te vergrendelen · beweeg de muis om rond te kijken · Enter om te praten</p>
+  </div>
+  <div class="card" id="scrGame" hidden>
+    <h1 id="gT">Het spel begint</h1>
+    <p class="sub" id="gS"></p>
+    <p class="me" id="gMe"></p>
+    <button id="go">Ga zitten</button>
+    <button class="link" id="leave2">Kamer verlaten</button>
+    <p class="keys">Klik om je cursor te vergrendelen · muis om rond te kijken · Enter om te chatten</p>
+  </div>
+  <div class="card" id="scrEnd" hidden>
+    <h1 id="eT"></h1>
+    <p class="sub" id="eS"></p>
+    <ul class="plist" id="eL"></ul>
+    <button class="btn" id="again">Nieuw spel</button>
+    <p class="keys" id="eWait">Wachten tot de host een nieuw spel start…</p>
+    <button class="link" id="leave3">Kamer verlaten</button>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -268,119 +297,246 @@ const NAMES=['Sanne','Daan','Lotte','Bram','Fenna'];
 const LOOKS=[{shirt:0x2f4d6e,skin:0xe0b49a,pants:0x24242c,hair:0x3b2416,long:true},{shirt:0x7a2f2a,skin:0xc8916c,pants:0x2a2620,hair:0x15110e},
   {shirt:0x5d6b3a,skin:0xf0c9ae,pants:0x1e2430,hair:0xb88a4a,long:true},{shirt:0x3a3a3a,skin:0x8d5a3b,pants:0x1c1c1c,hair:0x0e0b09},{shirt:0x8a6a2e,skin:0xd9a882,pants:0x2b2b33,hair:0x6b3a1e,long:true}];
 const ME={shirt:0x4a3b5e,skin:0xdcae90,pants:0x23232b,hair:0x2a1a10};
-const SEATS=6,LOOK=[ME,...LOOKS];
 function place(obj,a){obj.position.set(Math.sin(a)*SEAT_R,0,Math.cos(a)*SEAT_R);obj.rotation.y=Math.atan2(-obj.position.x,-obj.position.z)}
-/* ---------- seats ---------- */
-const seats=[];
-for(let i=0;i<SEATS;i++){const g=new THREE.Group();g.add(makeChair(),makeSetting());place(g,i*Math.PI*2/SEATS);scene.add(g);seats.push(g)}
+const ALIASES=[['Rood',0xb8322b],['Blauw',0x2f5fa8],['Groen',0x3f7a3a],['Geel',0xd1a21f],['Paars',0x6b3f8e],['Oranje',0xd06a1f],['Roze',0xc95f8f]];
+const SKINS=[0xe0b49a,0xc8916c,0xf0c9ae,0x8d5a3b,0xd9a882,0xdcae90,0xb07a5a],HAIRS=[0x3b2416,0x15110e,0xb88a4a,0x0e0b09,0x6b3a1e,0x9a9a9a,0x7a2e1a];
+const MAXH=6,CHAT_S=90,VOTE_S=25,MAX_ROUNDS=3;
+const colOf=a=>{const x=ALIASES.find(z=>z[0]===a);return x?x[1]:0x888888};
+const hex=c=>'#'+c.toString(16).padStart(6,'0');
+const pick=a=>a[(Math.random()*a.length)|0];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- table ---------- */
+let chairs=null,seatGroups=[],nSeats=0;
+function buildTable(n){if(n===nSeats&&chairs)return;if(chairs)scene.remove(chairs);for(const id of[...avatars.keys()])removeAvatar(id);
+  chairs=new THREE.Group();seatGroups=[];nSeats=n;for(let i=0;i<n;i++){const g=new THREE.Group();g.add(makeChair(),makeSetting());place(g,i*Math.PI*2/n);chairs.add(g);seatGroups.push(g)}scene.add(chairs)}
 
 /* ---------- state ---------- */
-let sens=+store.get('tafel-s',8),started=false,inRoom=false,peer=null,isHost=false,hostConn=null,myId=null,mySeat=0,roomCode='';
-const conns=new Map(),players=new Map(),avatars=new Map();
+let sens=+store.get('tafel-s',8),started=false,inRoom=false,peer=null,isHost=false,hostConn=null,myId=null,roomCode='';
+const conns=new Map(),lobby=new Map(),avatars=new Map(),poses=new Map();
+let S=null;           // what every client knows: {round,phase,n,seats:[{alias,seat,alive,look}],left,at}
+let me=null;          // {alias,seat}
+let myVote=undefined;
 const clean=(s,n)=>String(s==null?'':s).replace(/[\u0000-\u001f]/g,'').trim().slice(0,n);
 const num=(v,a,b)=>{v=Number(v);return Number.isFinite(v)?Math.max(a,Math.min(b,v)):0};
 $('nm').value=store.get('tafel-naam','');
 function st(t){$('st').textContent=t||''}
 function myName(){const n=clean($('nm').value,16)||'Gast';store.set('tafel-naam',n);return n}
+buildTable(6);
 
 /* ---------- avatars ---------- */
-function applyPlayers(list){const seen=new Set();
-  for(const it of list){const id=clean(it.id,64),seat=num(it.seat,0,SEATS-1)|0,name=clean(it.name,16)||'Gast';seen.add(id);
-    let pl=players.get(id);if(!pl){pl={y:0,p:0};players.set(id,pl)}pl.name=name;
-    if(pl.seat!==seat||!avatars.has(id)){pl.seat=seat;removeAvatar(id);addAvatar(id,pl)}
-    const av=avatars.get(id);if(av&&av.tag)av.tag.textContent=name}
-  for(const id of[...players.keys()])if(!seen.has(id)){removeAvatar(id);players.delete(id)}
-  if(players.has(myId))mySeat=players.get(myId).seat;updRoom()}
-function addAvatar(id,pl){const p=makePerson(LOOK[pl.seat]);seats[pl.seat].add(p.g);const me=id===myId;
-  if(me){p.head.visible=false;avatars.set(id,Object.assign(p,{me}));return}
-  const tag=document.createElement('div');tag.className='tag3d';tag.textContent=pl.name;$('tags').appendChild(tag);
+function addAvatar(s){const mine=me&&s.alias===me.alias,lk=s.look||{};
+  const p=makePerson({shirt:colOf(s.alias),skin:SKINS[lk.skin|0]||SKINS[0],hair:HAIRS[lk.hair|0]||HAIRS[0],long:!!lk.long,pants:0x23232b});
+  seatGroups[s.seat].add(p.g);
+  if(mine){p.head.visible=false;avatars.set(s.alias,Object.assign(p,{me:true,seat:s.seat}));return}
+  const tag=document.createElement('div');tag.className='tag3d';tag.textContent=s.alias;tag.style.borderBottom='3px solid '+hex(colOf(s.alias));$('tags').appendChild(tag);
   const bub=document.createElement('div');bub.className='bub';$('tags').appendChild(bub);
-  avatars.set(id,Object.assign(p,{tag,bub,yaw:0,pitch:0,talk:0,bubT:0,blink:rnd(2,5),phase:rnd(0,6)}))}
-function removeAvatar(id){const a=avatars.get(id);if(!a)return;a.g.parent&&a.g.parent.remove(a.g);a.tag&&a.tag.remove();a.bub&&a.bub.remove();avatars.delete(id)}
-function clearAll(){for(const id of[...avatars.keys()])removeAvatar(id);players.clear();conns.clear()}
-function updRoom(){const r=$('room');r.textContent='';if(!inRoom){r.classList.remove('on');return}const b=document.createElement('b');b.textContent=roomCode;r.append('Kamer ',b,` · ${players.size}/${SEATS}`);r.classList.toggle('on',started)}
+  avatars.set(s.alias,Object.assign(p,{tag,bub,seat:s.seat,yaw:0,pitch:0,talk:0,bubT:0,blink:rnd(2,5),phase:rnd(0,6)}))}
+function removeAvatar(a){const v=avatars.get(a);if(!v)return;v.g.parent&&v.g.parent.remove(v.g);v.tag&&v.tag.remove();v.bub&&v.bub.remove();avatars.delete(a)}
+function syncAvatars(){if(!S)return;buildTable(S.n);const keep=new Set();
+  for(const s of S.seats){if(!s.alive)continue;keep.add(s.alias);const v=avatars.get(s.alias);if(v&&v.seat!==s.seat)removeAvatar(s.alias);if(!avatars.has(s.alias))addAvatar(s)}
+  for(const a of[...avatars.keys()])if(!keep.has(a))removeAvatar(a)}
+function amAlive(){return !!(S&&me&&S.seats.some(s=>s.alias===me.alias&&s.alive))}
 
 /* ---------- chat ---------- */
 const chatEl=$('chat'),msgEl=$('msg'),logEl=$('log');let chatOpen=false;
-function log(who,text,sys){const p=document.createElement('p');if(sys){p.className='sys';p.textContent=text}else{const b=document.createElement('b');b.textContent=who+': ';p.append(b,document.createTextNode(text))}
-  logEl.appendChild(p);while(logEl.children.length>8)logEl.firstChild.remove();setTimeout(()=>p.classList.add('old'),15000);setTimeout(()=>p.remove(),16500)}
-function showChat(id,text){const pl=players.get(id);if(!pl)return;log(pl.name,text);const a=avatars.get(id);
-  if(a&&a.bub){a.bub.textContent=text;a.bub.className='bub on';const d=2.5+text.length*.06;a.bubT=d;a.talk=Math.min(d,.6+text.length*.05)}}
-function openChat(){if(!started||!ov.classList.contains('hide'))return;chatOpen=true;chatEl.classList.add('on');msgEl.value='';msgEl.focus()}
+function log(who,text,sys,col){const p=document.createElement('p');if(sys){p.className='sys';p.textContent=text}else{const b=document.createElement('b');b.textContent=who+': ';if(col)b.style.color=hex(col);p.append(b,document.createTextNode(text))}
+  logEl.appendChild(p);while(logEl.children.length>9)logEl.firstChild.remove();setTimeout(()=>p.classList.add('old'),20000);setTimeout(()=>p.remove(),21500)}
+let flashT=0;function flash(t,ms){const f=$('flash');f.textContent=t;f.classList.add('on');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('on'),ms||1800)}
+function showChat(alias,text){log(alias,text,false,colOf(alias));const v=avatars.get(alias);
+  if(v&&v.bub){v.bub.textContent=text;v.bub.className='bub on';const d=3+text.length*.06;v.bubT=d;v.talk=Math.min(d,.6+text.length*.05)}
+  if(isHost)lastSpeaker=alias}
+function openChat(){if(!started||!ov.classList.contains('hide'))return;
+  if(!S||S.phase!=='chat'){flash('Chatten kan tijdens de chatronde',1400);return}if(!amAlive()){flash('Je bent uit het spel — je kijkt toe',1400);return}
+  chatOpen=true;chatEl.classList.add('on');msgEl.value='';msgEl.focus()}
 function closeChat(){chatOpen=false;chatEl.classList.remove('on');msgEl.blur()}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!chatOpen&&started&&ov.classList.contains('hide')){e.preventDefault();openChat()}});
 msgEl.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});
 $('talk').addEventListener('click',()=>chatOpen?chatEl.requestSubmit():openChat());
-chatEl.addEventListener('submit',e=>{e.preventDefault();const text=clean(msgEl.value,140);closeChat();if(!text)return;
-  if(isHost){bcast({t:'chat',id:myId,text});showChat(myId,text)}else if(hostConn&&hostConn.open)hostConn.send({t:'chat',text})});
+chatEl.addEventListener('submit',e=>{e.preventDefault();const text=clean(msgEl.value,140);closeChat();if(text)toHost({t:'chat',text})});
 
-/* ---------- networking (PeerJS / WebRTC) ---------- */
+/* ---------- networking (PeerJS / WebRTC, host relays) ---------- */
+const PEER_OPTS={debug:1,config:{iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}};
+const iceOf=c=>{try{return c.peerConnection?c.peerConnection.iceConnectionState:'nog geen'}catch(e){return '?'}};
 const PREFIX='aantafel-',ALPHA='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const code5=()=>Array.from({length:5},()=>ALPHA[(Math.random()*ALPHA.length)|0]).join('');
 function errText(e){const t=e&&e.type;return t==='peer-unavailable'?'Kamer niet gevonden. Klopt de code?':t==='network'||t==='server-error'||t==='socket-error'?'Geen verbinding met de koppelserver. Controleer je internet.':t==='browser-incompatible'?'Je browser ondersteunt geen WebRTC.':'Verbinden mislukt'+(t?' ('+t+')':'')+'.'}
-function bcast(m){for(const c of conns.values())if(c.open)c.send(m)}
-function playerList(){return[...players].map(([id,p])=>({id,name:p.name,seat:p.seat}))}
-function freeSeat(){const used=new Set([...players.values()].map(p=>p.seat));for(let i=0;i<SEATS;i++)if(!used.has(i))return i;return -1}
+function bcast(m){for(const c of conns.values())if(c.open)c.send(m);clientData(m)}         // host -> everyone (incl. itself)
+function sendTo(id,m){if(id==='host')clientData(m);else{const c=conns.get(id);if(c&&c.open)c.send(m)}}
+function toHost(d){if(isHost)hostData('host',d);else if(hostConn&&hostConn.open)hostConn.send(d)}
+function lobbyList(){return[...lobby].map(([id,p])=>({name:p.name,host:id==='host'}))}
 function hostRoom(){if(typeof Peer==='undefined'){st('PeerJS kon niet laden. Controleer je internet.');return}
   const name=myName();roomCode=code5();st('Kamer maken…');setBusy(true);
-  peer=new Peer(PREFIX+roomCode);
-  peer.on('open',()=>{isHost=true;myId='host';inRoom=true;setBusy(false);applyPlayers([{id:'host',name,seat:0}]);openRoom()});
-  peer.on('connection',c=>{c.on('data',d=>hostData(c,d));c.on('close',()=>drop(c.peer));c.on('error',()=>drop(c.peer))});
+  peer=new Peer(PREFIX+roomCode,PEER_OPTS);
+  peer.on('open',()=>{isHost=true;myId='host';inRoom=true;setBusy(false);lobby.set('host',{name});openLobby();bcast({t:'lobby',list:lobbyList()})});
+  peer.on('connection',c=>{log('','Iemand probeert binnen te komen…',true);const tw=setTimeout(()=>{if(!c.open)log('',`Verbinding met een nieuwe speler mislukt (netwerkstatus: ${iceOf(c)}).`,true)},25000);c.on('open',()=>clearTimeout(tw));c.on('data',d=>{if(d&&d.t==='hello')hello(c,d);else if(conns.has(c.peer))hostData(c.peer,d)});c.on('close',()=>drop(c.peer));c.on('error',()=>drop(c.peer))});
   peer.on('disconnected',()=>{if(peer&&!peer.destroyed)peer.reconnect()});
   peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();hostRoom();return}if(e.type==='peer-unavailable')return;setBusy(false);if(!inRoom){st(errText(e));peer.destroy();peer=null}})}
-function hostData(c,d){if(!d||typeof d!=='object')return;const id=c.peer;
-  if(d.t==='hello'){if(players.has(id))return;const seat=freeSeat();if(seat<0){c.send({t:'full'});setTimeout(()=>c.close(),400);return}
-    conns.set(id,c);const name=clean(d.name,16)||'Gast';players.set(id,{name,seat,y:0,p:0});
-    c.send({t:'welcome',you:id,seat,code:roomCode});const list=playerList();bcast({t:'players',list});applyPlayers(list);bcast({t:'sys',text:name+' schuift aan.'});log('',name+' schuift aan.',true);return}
-  const pl=players.get(id);if(!pl||!conns.has(id))return;
-  if(d.t==='pose'){pl.y=num(d.y,-2,2);pl.p=num(d.p,-1.3,1.2)}
-  else if(d.t==='chat'){const text=clean(d.text,140);if(!text)return;bcast({t:'chat',id,text});showChat(id,text)}}
-function drop(id){if(!conns.has(id))return;conns.delete(id);const pl=players.get(id);players.delete(id);removeAvatar(id);
-  const list=playerList();bcast({t:'players',list});applyPlayers(list);if(pl){bcast({t:'sys',text:pl.name+' is vertrokken.'});log('',pl.name+' is vertrokken.',true)}}
+function hello(c,d){const id=c.peer;if(conns.has(id))return;
+  if(HG&&HG.phase!=='end'){c.send({t:'deny',why:'Er is al een spel bezig. Probeer het zo opnieuw.'});setTimeout(()=>c.close(),400);return}
+  if(lobby.size>=MAXH){c.send({t:'deny',why:'Deze kamer is vol (6 spelers).'});setTimeout(()=>c.close(),400);return}
+  conns.set(id,c);const name=clean(d.name,16)||'Gast';lobby.set(id,{name});c.send({t:'welcome',code:roomCode});bcast({t:'lobby',list:lobbyList()});bcast({t:'sys',text:name+' komt binnen.'})}
+function drop(id){if(!conns.has(id))return;conns.delete(id);const p=lobby.get(id);lobby.delete(id);bcast({t:'lobby',list:lobbyList()});
+  if(HG&&HG.phase!=='end'){const part=HG.parts.find(x=>x.id===id);if(part&&part.alive){part.alive=false;bcast({t:'sys',text:part.alias+' heeft de tafel verlaten.'});pushState();checkEnd()}}
+  else if(p)bcast({t:'sys',text:p.name+' is vertrokken.'})}
 function joinRoom(){if(typeof Peer==='undefined'){st('PeerJS kon niet laden. Controleer je internet.');return}
   const code=clean($('code').value,5).toUpperCase();if(code.length!==5){st('Vul een code van 5 tekens in.');return}
   const name=myName();roomCode=code;st('Verbinden…');setBusy(true);
-  peer=new Peer();
-  peer.on('open',id=>{myId=id;hostConn=peer.connect(PREFIX+code,{reliable:true});
-    const to=setTimeout(()=>{if(!inRoom){st('Geen antwoord van de kamer. Klopt de code?');leave()}},12000);
-    hostConn.on('open',()=>hostConn.send({t:'hello',name}));
-    hostConn.on('data',d=>{clearTimeout(to);clientData(d)});
-    hostConn.on('close',()=>{if(inRoom)leave('De host heeft de kamer gesloten.')})});
+  peer=new Peer(undefined,PEER_OPTS);
+  peer.on('open',id=>{myId=id;st('Kamer zoeken…');hostConn=peer.connect(PREFIX+code,{reliable:true,serialization:'json'});const hc=hostConn;let shown='';
+    const watch=setInterval(()=>{if(inRoom||hc!==hostConn){clearInterval(watch);return}const ice=iceOf(hc);
+      if(ice!==shown){shown=ice;if(ice==='checking')st('Kamer gevonden. Directe verbinding opzetten…');else if(ice==='connected'||ice==='completed')st('Verbonden. Wachten op de host…');
+        else if(ice==='failed'){clearInterval(watch);clearTimeout(to);st('De kamer is gevonden, maar jullie netwerken laten geen directe verbinding toe. Probeer een ander netwerk (bv. een hotspot van je telefoon).');leave()}}},300);
+    const to=setTimeout(()=>{if(inRoom)return;clearInterval(watch);const ice=iceOf(hc);
+      st(ice==='nog geen'||ice==='new'?'Geen antwoord van de kamer. Klopt de code, en staat het venster van de host nog open?':`Verbinden duurt te lang (netwerkstatus: ${ice}). Probeer het nog eens, of via een ander netwerk.`);leave()},30000);
+    hc.on('open',()=>{st('Verbonden. Binnenkomen…');hc.send({t:'hello',name})});
+    hc.on('data',d=>{clearTimeout(to);clientData(d)});
+    hc.on('error',()=>{});
+    hc.on('close',()=>{if(inRoom)leave('De host heeft de kamer gesloten.')})});
   peer.on('error',e=>{setBusy(false);if(!inRoom){st(errText(e));leave()}})}
-function clientData(d){if(!d||typeof d!=='object')return;
-  if(d.t==='welcome'){inRoom=true;setBusy(false);myId=clean(d.you,64);mySeat=num(d.seat,0,SEATS-1)|0;openRoom()}
-  else if(d.t==='full'){st('Deze kamer is vol (6 personen).');leave()}
-  else if(d.t==='players'&&Array.isArray(d.list))applyPlayers(d.list.slice(0,SEATS));
-  else if(d.t==='poses'&&Array.isArray(d.list)){for(const it of d.list.slice(0,SEATS)){if(!Array.isArray(it))continue;const id=clean(it[0],64);if(id===myId)continue;const pl=players.get(id);if(pl){pl.y=num(it[1],-2,2);pl.p=num(it[2],-1.3,1.2)}}}
-  else if(d.t==='chat'){const text=clean(d.text,140);if(text)showChat(clean(d.id,64),text)}
-  else if(d.t==='sys')log('',clean(d.text,80),true)}
-function leave(msg){started=false;inRoom=false;isHost=false;closeChat();try{document.exitPointerLock()}catch(e){}
-  if(peer){try{peer.destroy()}catch(e){}peer=null}hostConn=null;clearAll();updRoom();setBusy(false);screen('scrMain');if(msg)st(msg)}
+function leave(msg){started=false;inRoom=false;isHost=false;HG=null;S=null;me=null;closeChat();try{document.exitPointerLock()}catch(e){}
+  if(peer){try{peer.destroy()}catch(e){}peer=null}hostConn=null;conns.clear();lobby.clear();lobbyNames=[];poses.clear();buildTable(6);for(const a of[...avatars.keys()])removeAvatar(a);
+  $('vote').hidden=true;$('phase').classList.remove('on');updRoom();setBusy(false);const keep=$('st').textContent;screen('scrMain');st(msg||keep)}
 function setBusy(b){$('host').disabled=$('join').disabled=b}
-setInterval(()=>{if(!inRoom)return;
-  if(isHost){const me=players.get('host');if(me){me.y=yaw;me.p=pitch}bcast({t:'poses',list:[...players].map(([id,p])=>[id,+p.y.toFixed(3),+p.p.toFixed(3)])})}
-  else if(hostConn&&hostConn.open)hostConn.send({t:'pose',y:+yaw.toFixed(3),p:+pitch.toFixed(3)})},70);
-addEventListener('beforeunload',()=>{if(peer)peer.destroy()});
 
-/* ---------- menu ---------- */
+/* ---------- client: everything the host tells us ---------- */
+let lobbyNames=[];
+function clientData(d){if(!d||typeof d!=='object')return;
+  switch(d.t){
+  case 'welcome':inRoom=true;setBusy(false);openLobby();break;
+  case 'deny':st(clean(d.why,80));leave(clean(d.why,80));break;
+  case 'lobby':if(Array.isArray(d.list)){lobbyNames=d.list.slice(0,MAXH).map(x=>({name:clean(x.name,16)||'Gast',host:!!x.host}));renderLobby()}break;
+  case 'sys':log('',clean(d.text,100),true);break;
+  case 'you':me={alias:clean(d.alias,10),seat:num(d.seat,0,7)|0};myVote=undefined;break;
+  case 'state':{if(!Array.isArray(d.seats))break;const prev=S&&S.phase,prevR=S&&S.round;
+    S={round:num(d.round,1,9)|0,phase:clean(d.phase,8),n:num(d.n,2,7)|0,left:num(d.left,0,600),at:performance.now(),
+       seats:d.seats.slice(0,7).map(x=>({alias:clean(x.alias,10),seat:num(x.seat,0,6)|0,alive:!!x.alive,look:{skin:num(x.look&&x.look.skin,0,6)|0,hair:num(x.look&&x.look.hair,0,6)|0,long:!!(x.look&&x.look.long)}})).filter(x=>x.seat<num(d.n,2,7))};
+    syncAvatars();updRoom();
+    if(prev!==S.phase||prevR!==S.round)onPhase();break}
+  case 'poses':if(Array.isArray(d.list))for(const it of d.list.slice(0,7)){if(!Array.isArray(it))continue;const a=clean(it[0],10);if(me&&a===me.alias)continue;poses.set(a,[num(it[1],-2,2),num(it[2],-1.3,1.2)])}break;
+  case 'chat':{const a=clean(d.alias,10),text=clean(d.text,140);if(a&&text)showChat(a,text);break}
+  case 'voted':{const n=num(d.n,0,7)|0,of=num(d.of,0,7)|0;if(S&&S.phase==='vote'&&myVote!==undefined)$('vS').textContent=`Gestemd: ${n} van ${of}. Wachten op de rest…`;break}
+  case 'result':showResult(d);break;
+  case 'end':showEnd(d);break;
+  case 'tolobby':S=null;me=null;poses.clear();buildTable(6);for(const a of[...avatars.keys()])removeAvatar(a);$('vote').hidden=true;started=false;try{document.exitPointerLock()}catch(e){}openLobby();break}}
+
+/* ---------- host: the game itself ---------- */
+let HG=null,lastSpeaker=null,apiKey=store.get('tafel-key','');
+$('key').value=apiKey;
+$('key').addEventListener('change',e=>{apiKey=clean(e.target.value,200);store.set('tafel-key',apiKey)});
+function startGame(){if(!isHost||(HG&&HG.phase!=='end'))return;apiKey=clean($('key').value,200);store.set('tafel-key',apiKey);
+  const humans=[...lobby].map(([id,p])=>({id,name:p.name}));const n=humans.length+1;
+  const seatsOrder=shuffle([...Array(n).keys()]),names=shuffle(ALIASES.map(a=>a[0])).slice(0,n);
+  const parts=[...humans,{id:'ai',name:'de AI'}].map((h,i)=>({id:h.id,name:h.name,alias:names[i],seat:seatsOrder[i],alive:true,look:{skin:(Math.random()*7)|0,hair:(Math.random()*7)|0,long:Math.random()<.5}}));
+  HG={round:1,phase:'chat',ends:Date.now()+CHAT_S*1000,n,parts,votes:new Map(),log:[],lastAi:Date.now(),aiBusy:false,aiPending:false,aiErr:false,aiYaw:0,aiPitch:-.1,aiLook:0};
+  HG.ai=parts.find(p=>p.id==='ai');
+  for(const p of parts)if(p.id!=='ai')sendTo(p.id,{t:'you',alias:p.alias,seat:p.seat});
+  pushState();bcast({t:'sys',text:`Ronde 1. Eén van jullie ${n} is een AI. Jullie hebben 1:30.`});
+  setTimeout(()=>aiConsider(null,true),rnd(6000,11000))}
+function pushState(){if(!HG)return;bcast({t:'state',round:HG.round,phase:HG.phase,n:HG.n,left:Math.max(0,(HG.ends-Date.now())/1000),seats:HG.parts.map(p=>({alias:p.alias,seat:p.seat,alive:p.alive,look:p.look}))})}
+function partOf(id){return HG&&HG.parts.find(p=>p.id===id)}
+function hostData(id,d){if(!d||typeof d!=='object')return;
+  if(d.t==='pose'){const p=partOf(id);if(p){p.y=num(d.y,-2,2);p.p=num(d.p,-1.3,1.2)}return}
+  if(!HG)return;const p=partOf(id);if(!p||!p.alive)return;
+  if(d.t==='chat'&&HG.phase==='chat'){const text=clean(d.text,140);if(!text)return;postChat(p,text);aiConsider(text,false)}
+  if(d.t==='vote'&&HG.phase==='vote'&&!HG.votes.has(p.alias)){const tg=clean(d.target,10);const ok=HG.parts.some(x=>x.alive&&x.alias===tg&&x.alias!==p.alias);
+    HG.votes.set(p.alias,ok?tg:null);const humans=HG.parts.filter(x=>x.alive&&x.id!=='ai');bcast({t:'voted',n:[...HG.votes.keys()].filter(a=>a!==HG.ai.alias).length,of:humans.length});
+    if(humans.every(x=>HG.votes.has(x.alias))&&HG.votes.has(HG.ai.alias))tally()}}
+function postChat(p,text){HG.log.push(p.alias+': '+text);if(HG.log.length>60)HG.log.shift();bcast({t:'chat',alias:p.alias,text})}
+function aliveAliases(){return HG.parts.filter(p=>p.alive).map(p=>p.alias)}
+setInterval(()=>{if(!isHost||!HG)return;const now=Date.now();
+  if(HG.phase==='chat'){if(now>=HG.ends)startVoting();else if(now-HG.lastAi>20000&&!HG.aiBusy){HG.lastAi=now;aiConsider(null,Math.random()<.6)}}
+  else if(HG.phase==='vote'&&now>=HG.ends)tally();
+  if(now-(HG.lastPush||0)>4000){HG.lastPush=now;pushState()}},250);
+function startVoting(){HG.phase='vote';HG.ends=Date.now()+VOTE_S*1000;HG.votes=new Map();pushState();
+  aiVote().then(v=>{if(HG&&HG.phase==='vote'){HG.votes.set(HG.ai.alias,v);const humans=HG.parts.filter(x=>x.alive&&x.id!=='ai');if(humans.every(x=>HG.votes.has(x.alias)))tally()}})}
+function tally(){if(!HG||HG.phase!=='vote')return;const alive=HG.parts.filter(p=>p.alive);const votes=alive.map(p=>({from:p.alias,to:HG.votes.has(p.alias)?HG.votes.get(p.alias):null}));
+  const cnt={};let skip=0;for(const v of votes){if(v.to)cnt[v.to]=(cnt[v.to]||0)+1;else skip++}
+  let top=null,max=0,tie=false;for(const[k,c]of Object.entries(cnt)){if(c>max){max=c;top=k;tie=false}else if(c===max)tie=true}
+  const out=(top&&!tie&&max>skip)?top:null;const op=out&&HG.parts.find(p=>p.alias===out);
+  HG.phase='result';if(op)op.alive=false;
+  const humansLeft=HG.parts.filter(p=>p.alive&&p.id!=='ai').length;
+  const over=(op&&op.id==='ai')||humansLeft<=1||HG.round>=MAX_ROUNDS;
+  bcast({t:'result',round:HG.round,votes,out,wasAI:!!(op&&op.id==='ai'),tie,last:over});pushState();
+  setTimeout(()=>{if(!HG)return;if(over)endGame(!(op&&op.id==='ai'));else{HG.round++;HG.phase='chat';HG.ends=Date.now()+CHAT_S*1000;HG.lastAi=Date.now();pushState();bcast({t:'sys',text:`Ronde ${HG.round}. Nog 1:30.`});setTimeout(()=>aiConsider(null,true),rnd(5000,10000))}},8000)}
+function checkEnd(){if(!HG||HG.phase==='end')return;if(HG.parts.filter(p=>p.alive&&p.id!=='ai').length<=1&&HG.phase!=='result')endGame(true)}
+function endGame(aiWin){HG.phase='end';pushState();bcast({t:'end',aiWin,ai:HG.ai.alias,reveal:HG.parts.map(p=>({alias:p.alias,name:p.id==='ai'?'de AI':p.name}))})}
+
+/* ---------- the AI player (runs on the host) ---------- */
+const AI_SYS=a=>`Je speelt mee in een Nederlandstalig chatspel aan een ronde tafel. Alle andere spelers zijn echte mensen. Ze weten dat er precies één AI tussen hen zit en proberen die AI te ontmaskeren en weg te stemmen. Jij bent die AI, maar dat mag niemand merken: jij bent speler "${a}" en je moet overleven.
+Schrijf zoals een gewone jonge Nederlander of Vlaming in een groepschat: kort (meestal 2 tot 10 woorden, nooit meer dan 15), informeel, vaak zonder hoofdletters of punt, af en toe een klein tikfoutje, soms "haha", "idk", "wtf" of "jaa". Geen opsommingen, geen nette volzinnen, geen uitleg, geen emoji-regen. Wees niet te behulpzaam of te vriendelijk. Reageer op wat mensen echt zeggen, stel soms een vraag terug, en verdenk gerust iemand anders. Ontken dat je een AI bent op een luchtige, menselijke manier. Als iemand vraagt naar je leven, verzin dan iets gewoons en blijf consequent. Noem nooit dat je een taalmodel of Claude bent.
+Geef ALLEEN je chatbericht terug. Als je nu beter even niets zegt, geef dan precies "-" terug.`;
+const AI_LINES=['haha wie is het nou','ik denk dat het {o} is eerlijk','waarom zegt niemand iets','jij bent wel heel stil {o}','ik ben het niet hoor lol','idk het kan iedereen zijn','{o} typt verdacht netjes','zeg eens iets random dan','hmm','wie heeft er honger','nee joh','ja maar dat zou de ai ook zeggen'];
+async function llm(user,max){const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:max||100,system:AI_SYS(HG.ai.alias),messages:[{role:'user',content:user}]})});
+  if(!r.ok)throw new Error('API '+r.status);const j=await r.json();return(j.content||[]).map(c=>c.text||'').join('').trim()}
+function aiContext(){const others=aliveAliases().filter(a=>a!==HG.ai.alias);const out=HG.parts.filter(p=>!p.alive).map(p=>p.alias);
+  return `Ronde ${HG.round} van hoogstens ${MAX_ROUNDS}. Nog aan tafel: ${others.join(', ')} en jij (${HG.ai.alias}).${out.length?' Al weggestemd: '+out.join(', ')+'.':''}\n\nChat tot nu toe:\n${HG.log.slice(-40).join('\n')||'(nog niks gezegd)'}`}
+function scripted(){const o=pick(aliveAliases().filter(a=>a!==HG.ai.alias))||'iemand';return pick(AI_LINES).replace('{o}',o)}
+function aiConsider(trigger,force){if(!HG||HG.phase!=='chat'||!HG.ai.alive)return;
+  if(HG.aiBusy){HG.aiPending=true;return}
+  const named=trigger&&trigger.toLowerCase().includes(HG.ai.alias.toLowerCase());
+  if(!force&&!named&&Math.random()>.5)return;aiSpeak()}
+async function aiSpeak(){HG.aiBusy=true;const g=HG;let text='';
+  try{text=apiKey?await llm(aiContext()+'\n\nSchrijf nu je volgende chatbericht (of "-").',80):scripted()}
+  catch(e){text=scripted();if(!g.aiErr){g.aiErr=true;log('',`(alleen jij ziet dit) De AI-sleutel werkt niet (${e.message}); de AI gebruikt nu vaste zinnen.`,true)}}
+  text=clean(String(text).split('\n')[0].replace(/^["'\s]+|["'\s]+$/g,'').replace(new RegExp('^'+g.ai.alias+'\\s*:\\s*','i'),''),140);
+  if(text&&text!=='-'){await sleep(900+text.length*rnd(45,85));if(HG===g&&g.phase==='chat'&&g.ai.alive)postChat(g.ai,text)}
+  g.lastAi=Date.now();g.aiBusy=false;if(g.aiPending){g.aiPending=false;setTimeout(()=>aiConsider(null,false),600)}}
+async function aiVote(){const opts=aliveAliases().filter(a=>a!==HG.ai.alias);
+  if(apiKey){try{const t=await llm(aiContext()+`\n\nHet chatten is voorbij. Op wie stem jij? Kies uit: ${opts.join(', ')}, of "skip". Stem slim zodat jij overleeft, bijvoorbeeld op iemand die al verdacht wordt. Antwoord met alleen de naam of skip.`,10);
+    return opts.find(o=>t.toLowerCase().includes(o.toLowerCase()))||null}catch(e){}}
+  return Math.random()<.2?null:pick(opts)}
+
+/* ---------- screens ---------- */
 const ov=$('ov');
 function screen(id){for(const c of ov.querySelectorAll('.card'))c.hidden=c.id!==id;ov.classList.remove('hide')}
-function openRoom(){st('');$('rC').textContent=roomCode;$('rT').textContent=isHost?'Jouw kamer':'Kamer '+roomCode;$('rS').textContent=isHost?'Geef deze code aan je vrienden:':'Je zit op plaats '+(mySeat+1)+'. Code van deze kamer:';
-  $('go').textContent='Ga zitten';yaw=0;pitch=-.12;screen('scrRoom')}
+function openLobby(){st('');$('rC').textContent=roomCode;$('rT').textContent=isHost?'Jouw kamer':'Kamer '+roomCode;$('hostBox').hidden=!isHost;$('waitN').hidden=isHost;renderLobby();screen('scrRoom')}
+function renderLobby(){const ul=$('pl');ul.textContent='';for(const p of lobbyNames){const li=document.createElement('li');li.textContent=p.name;if(p.host){const sp=document.createElement('span');sp.textContent='host';li.appendChild(sp)}ul.appendChild(li)}
+  $('plT').textContent=`Aan tafel: ${lobbyNames.length} ${lobbyNames.length===1?'speler':'spelers'} + 1 AI`;$('start').textContent=lobbyNames.length<2?'Start spel (alleen jij tegen de AI)':'Start spel';updRoom()}
+function updRoom(){const r=$('room');r.textContent='';if(!inRoom||!started){r.classList.remove('on');return}const b=document.createElement('b');b.textContent=roomCode;r.append('Kamer ',b);
+  if(me){const d=document.createElement('span');d.className='dot';d.style.cssText='display:inline-block;vertical-align:-2px;margin:0 6px 0 12px;background:'+hex(colOf(me.alias));r.append(d,'jij bent '+me.alias+(amAlive()?'':' (toeschouwer)'))}r.classList.add('on')}
+function onPhase(){if(!S)return;
+  if(S.phase==='chat'){$('vote').hidden=true;if(S.round===1&&me){$('gT').textContent='Het spel begint';$('gS').textContent=`Er zitten ${S.n} mensen aan tafel. Eén van hen is een AI. Chat 1:30 lang, en stem hem daarna weg.`;
+      $('gMe').textContent='';const d=document.createElement('span');d.className='dot';d.style.background=hex(colOf(me.alias));$('gMe').append(d,'Jij bent '+me.alias);$('go').textContent='Ga zitten';if(!started)screen('scrGame')}
+    flash('Ronde '+S.round,1500)}
+  if(S.phase==='vote'){closeChat();flash('Stemmen!',1400);openVote()}}
+function openVote(){myVote=undefined;try{document.exitPointerLock()}catch(e){}
+  $('vT').textContent='Stemmen — ronde '+S.round;$('vOut').textContent='';$('vRes').textContent='';$('vNext').hidden=true;const box=$('vBtns');box.textContent='';
+  if(!amAlive()){$('vS').textContent='Je bent uit het spel. De anderen stemmen…';$('vote').hidden=false;return}
+  $('vS').textContent='Wie is de AI? Stem hem eruit, of sla over.';
+  for(const s of S.seats){if(!s.alive||s.alias===me.alias)continue;const b=document.createElement('button');b.className='vb';const d=document.createElement('span');d.className='dot';d.style.background=hex(colOf(s.alias));b.append(d,s.alias);b.onclick=()=>vote(s.alias,b);box.appendChild(b)}
+  const sk=document.createElement('button');sk.className='vb skip';sk.textContent='Overslaan';sk.onclick=()=>vote(null,sk);box.appendChild(sk);$('vote').hidden=false}
+function vote(target,btn){if(myVote!==undefined)return;myVote=target;for(const b of $('vBtns').children)b.disabled=true;btn.classList.add('pick');$('vS').textContent='Gestemd. Wachten op de rest…';toHost({t:'vote',target:target||''})}
+function showResult(d){$('vote').hidden=false;$('vBtns').textContent='';$('vS').textContent='';const ul=$('vRes');ul.textContent='';
+  for(const v of(Array.isArray(d.votes)?d.votes.slice(0,7):[])){const li=document.createElement('li'),b=document.createElement('b');b.textContent=clean(v.from,10);b.style.color=hex(colOf(clean(v.from,10)));li.append(b,' → '+(clean(v.to,10)||'overslaan'));ul.appendChild(li)}
+  const out=clean(d.out,10);$('vOut').textContent=out?(d.wasAI?`${out} is eruit gestemd… en ${out} was de AI!`:`${out} is eruit gestemd. ${out} was een mens.`):(d.tie?'Gelijke stand. Niemand gaat eruit.':'Niemand gaat eruit.');
+  if(me&&out===me.alias&&!d.wasAI)flash('Je bent eruit gestemd',2200);
+  $('vNext').hidden=!!d.last;$('vNext').textContent='Terug naar tafel';$('vNext').onclick=()=>{$('vote').hidden=true;sit()}}
+function showEnd(d){$('vote').hidden=true;started=false;try{document.exitPointerLock()}catch(e){}const ai=clean(d.ai,10);
+  $('eT').textContent=d.aiWin?'De AI overleeft!':'De spelers winnen!';$('eS').textContent=d.aiWin?`De AI was ${ai} en is niet ontmaskerd.`:`${ai} was de AI en is eruit gestemd.`;
+  const ul=$('eL');ul.textContent='';for(const r of(Array.isArray(d.reveal)?d.reveal.slice(0,7):[])){const li=document.createElement('li'),dt=document.createElement('span');dt.className='dot';dt.style.cssText='margin:0;background:'+hex(colOf(clean(r.alias,10)));
+    const sp=document.createElement('span');sp.textContent=clean(r.name,16);li.append(dt,clean(r.alias,10),sp);ul.appendChild(li)}
+  $('again').hidden=!isHost;$('eWait').hidden=isHost;updRoom();screen('scrEnd')}
+
 $('host').addEventListener('click',hostRoom);
 $('join').addEventListener('click',joinRoom);
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});
-$('leave').addEventListener('click',()=>leave());
+for(const id of['leave','leave2','leave3'])$(id).addEventListener('click',()=>leave());
+$('start').addEventListener('click',startGame);
+$('again').addEventListener('click',()=>{if(!isHost)return;HG=null;bcast({t:'tolobby'});bcast({t:'lobby',list:lobbyList()})});
 $('copy').addEventListener('click',()=>{const b=$('copy');try{navigator.clipboard.writeText(roomCode).then(()=>{b.textContent='Gekopieerd!'},()=>{b.textContent='Kopiëren lukte niet'})}catch(e){b.textContent='Kopiëren lukte niet'}setTimeout(()=>b.textContent='Code kopiëren',1800)});
 $('sens').value=sens;$('sensv').textContent=sens;
 $('sens').addEventListener('input',e=>{sens=+e.target.value;$('sensv').textContent=sens;store.set('tafel-s',sens)});
-function sit(){if(!inRoom)return;started=true;ov.classList.add('hide');$('go').textContent='Verder kijken';updRoom();
+function sit(){if(!inRoom||!S||!me)return;started=true;ov.classList.add('hide');$('go').textContent='Verder kijken';$('gT').textContent='Gepauzeerd';updRoom();
   try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
 $('go').addEventListener('click',sit);
 const coarse=()=>matchMedia('(pointer:coarse)').matches;
-canvas.addEventListener('click',()=>{if(started&&document.pointerLockElement!==canvas&&!coarse())sit()});
-document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)return;
-  if(chatOpen){closeChat();return}if(started&&!coarse()){started=false;updRoom();screen('scrRoom')}});
+const voting=()=>!$('vote').hidden;
+canvas.addEventListener('click',()=>{if(started&&!voting()&&document.pointerLockElement!==canvas&&!coarse())sit()});
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)return;if(chatOpen){closeChat();return}
+  if(voting()||!S||S.phase==='end')return;if(started&&!coarse()){started=false;updRoom();screen('scrGame')}});
 
 /* ---------- look ---------- */
 let yaw=0,pitch=-.12;const YAW_MAX=1.95;
@@ -389,27 +545,39 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canva
 let drag=null;canvas.addEventListener('pointerdown',e=>{if(document.pointerLockElement!==canvas&&started){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}});
 canvas.addEventListener('pointermove',e=>{if(drag){look((e.clientX-drag.x)*3,(e.clientY-drag.y)*3);drag={x:e.clientX,y:e.clientY}}});
 canvas.addEventListener('pointerup',()=>drag=null);
+// pose sync (+ the host animates the AI's head so it looks like a person)
+setInterval(()=>{if(!inRoom||!S||!me)return;
+  if(isHost&&HG){const mp=partOf('host');if(mp){mp.y=yaw;mp.p=pitch}const ai=HG.ai;
+    if(Date.now()>HG.aiLook){HG.aiLook=Date.now()+rnd(1500,4500);const tg=lastSpeaker&&lastSpeaker!==ai.alias&&Math.random()<.6?HG.parts.find(p=>p.alias===lastSpeaker):pick(HG.parts.filter(p=>p.alive&&p!==ai));
+      if(tg){const d=((tg.seat-ai.seat)/HG.n)*Math.PI*2,rel=Math.atan2(Math.sin(d+Math.PI),Math.cos(d+Math.PI));HG.aiYaw=Math.max(-1.6,Math.min(1.6,-rel*.5));HG.aiPitch=rnd(-.15,.05)}else{HG.aiYaw=rnd(-.4,.4);HG.aiPitch=rnd(-.5,-.2)}}
+    ai.y=HG.aiYaw;ai.p=HG.aiPitch;
+    bcast({t:'poses',list:HG.parts.filter(p=>p.alive).map(p=>[p.alias,+(p.y||0).toFixed(3),+(p.p||0).toFixed(3)])})}
+  else if(!isHost)toHost({t:'pose',y:+yaw.toFixed(3),p:+pitch.toFixed(3)})},80);
+addEventListener('beforeunload',()=>{if(peer)peer.destroy()});
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock(),tmp=V(0,0,0);
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
-  const a=(inRoom?mySeat:0)*Math.PI*2/SEATS,r=SEAT_R-.08;
+  const seated=!!(S&&me&&S.phase!=='end'),a=seated?me.seat*Math.PI*2/S.n:0,r=SEAT_R-.08;
   camera.position.set(Math.sin(a)*r,1.32+Math.sin(t*1.6)*.004,Math.cos(a)*r);
-  if(inRoom)camera.rotation.set(pitch,a+yaw,0);else camera.rotation.set(-.12+Math.sin(t*.09)*.05,Math.sin(t*.12)*.9,0);
+  if(seated)camera.rotation.set(pitch,a+yaw,0);else camera.rotation.set(-.12+Math.sin(t*.09)*.05,Math.sin(t*.12)*.9,0);
   candle.intensity=.75+Math.sin(t*13)*.08+Math.sin(t*31.7)*.06+Math.random()*.06;
   flames.forEach((f,i)=>f.scale.set(1,.85+Math.sin(t*17+i*2)*.15+Math.random()*.08,1));
-  const W=innerWidth,H=innerHeight,k=1-Math.exp(-dt*10);
-  for(const[id,av]of avatars){if(av.me)continue;const pl=players.get(id);if(!pl)continue;
-    av.yaw+=(Math.max(-1.2,Math.min(1.2,pl.y))-av.yaw)*k;av.pitch+=(Math.max(-.6,Math.min(.6,-pl.p))-av.pitch)*k;av.head.rotation.set(av.pitch,av.yaw,0);
+  // timer banner
+  const ph=$('phase');if(S&&started&&(S.phase==='chat'||S.phase==='vote')){const sec=Math.max(0,Math.ceil(S.left-(performance.now()-S.at)/1000));
+    const txt=`Ronde ${S.round} · <b>${S.phase==='chat'?'Chatten':'Stemmen'}</b> ${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;if(ph.dataset.t!==txt){ph.dataset.t=txt;ph.innerHTML=txt;ph.classList.toggle('meet',S.phase==='vote')}ph.classList.add('on')}else ph.classList.remove('on');
+  const W=innerWidth,H=innerHeight,k=1-Math.exp(-dt*8);
+  for(const[al,av]of avatars){if(av.me)continue;const ps=poses.get(al)||[0,-.1];
+    av.yaw+=(Math.max(-1.2,Math.min(1.2,ps[0]))-av.yaw)*k;av.pitch+=(Math.max(-.6,Math.min(.6,-ps[1]))-av.pitch)*k;av.head.rotation.set(av.pitch,av.yaw,0);
     av.torso.scale.y=1+Math.sin(t*1.7+av.phase)*.01;av.torso.rotation.z=av.yaw*.05;
     av.talk-=dt;av.mouth.scale.set(1,av.talk>0?1+Math.abs(Math.sin(t*16+av.phase))*3.5:1,1);
     av.blink-=dt;av.eyes.forEach(e=>e.scale.y=av.blink<0?.1:1);if(av.blink<-.12)av.blink=rnd(2,6);
     av.head.getWorldPosition(tmp);tmp.y+=.3;tmp.project(camera);const vis=started&&tmp.z<1&&Math.abs(tmp.x)<1.1&&Math.abs(tmp.y)<1.1;
     const x=(tmp.x*.5+.5)*W,y=(-tmp.y*.5+.5)*H;
     av.tag.style.visibility=vis?'visible':'hidden';if(vis)av.tag.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
-    if(av.bubT>0){av.bubT-=dt;if(av.bubT<=0)av.bub.className='bub';else{av.bub.style.visibility=vis?'visible':'hidden';if(vis)av.bub.style.transform=`translate(${x}px,${y-28}px) translate(-50%,-100%)`}}}
+    if(av.bubT>0){av.bubT-=dt;if(av.bubT<=0)av.bub.className='bub';else{av.bub.style.visibility=vis?'visible':'hidden';if(vis)av.bub.style.transform=`translate(${x}px,${y-30}px) translate(-50%,-100%)`}}}
   renderer.render(scene,camera)});
 }
 </script>
